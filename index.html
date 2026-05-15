@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24小时像素史官</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+:root {
+  --bg: #F5F5F7;
+  --card-bg: #FFFFFF;
+  --text: #1D1D1F;
+  --text-secondary: #86868B;
+  --border: #E8E8ED;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 2px 8px rgba(0,0,0,0.06), 0 8px 24px rgba(0,0,0,0.04);
+  --radius: 12px;
+  --radius-sm: 6px;
+  --accent: #007AFF;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Layout ── */
+.app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 32px 24px 80px;
+}
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+.header h1 {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px;
+}
+.header .subtitle {
+  font-size: 15px;
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* ── Card ── */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+}
+
+/* ── Week Nav ── */
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.week-nav button {
+  width: 36px; height: 36px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 16px;
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s ease;
+}
+.week-nav button:hover {
+  background: #F0F0F5;
+  border-color: #D1D1D6;
+}
+.week-nav button:active { transform: scale(0.95); }
+.week-nav .date-range {
+  font-size: 15px;
+  font-weight: 500;
+  min-width: 200px;
+  text-align: center;
+  color: var(--text);
+}
+.week-nav .today-btn {
+  font-size: 13px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+.week-nav .today-btn:hover { background: rgba(0,122,255,0.08); }
+
+/* ── Stats Bar ── */
+.stats-bar {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 0 0 16px 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.stats-total {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.stats-total strong {
+  color: var(--text);
+  font-weight: 600;
+}
+.stats-items {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.stat-dot {
+  width: 10px; height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.stat-pct {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── Grid ── */
+.grid-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+.grid-container {
+  display: flex;
+  min-width: 780px;
+}
+.grid-row-labels {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 22px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+.row-label {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding-right: 8px;
+  white-space: nowrap;
+}
+.row-label .day-name { font-weight: 600; color: var(--text); margin-right: 4px; }
+.row-label .day-date { font-size: 11px; }
+.row-label.today-label .day-name { color: var(--accent); }
+
+.grid-main {
+  flex: 1;
+}
+.grid-col-headers {
+  display: flex;
+  gap: 3px;
+  margin-bottom: 4px;
+}
+.col-header {
+  width: 34px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.grid-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.grid-row {
+  display: flex;
+  gap: 3px;
+}
+.grid-cell {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: #F3F4F6;
+  cursor: pointer;
+  border: none;
+  position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+}
+.grid-cell:hover {
+  transform: scale(1.18);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  z-index: 2;
+}
+.grid-cell.marked {
+  font-size: 14px;
+}
+.grid-cell.current-hour {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 1px var(--accent);
+}
+.grid-cell.current-hour:hover {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 2px 12px rgba(0,122,255,0.25);
+}
+
+/* ── Legend ── */
+.legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-top: 4px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 20px;
+  transition: background 0.15s;
+}
+.legend-item:hover { background: #F5F5F7; }
+.legend-dot {
+  width: 12px; height: 12px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* ── Picker Overlay ── */
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+}
+.picker-overlay.active { display: block; }
+
+.picker {
+  position: fixed;
+  z-index: 101;
+  background: var(--card-bg);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+  padding: 12px;
+  display: none;
+  min-width: 280px;
+}
+.picker.active { display: block; }
+.picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+.picker-time {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.picker-clear {
+  font-size: 12px;
+  color: #EF4444;
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 500;
+  transition: background 0.15s;
+}
+.picker-clear:hover { background: #FEF2F2; }
+.picker-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.picker-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: #F9FAFB;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.picker-option:hover {
+  background: #F0F0F5;
+  border-color: #D1D1D6;
+}
+.picker-option.selected {
+  border-color: var(--accent);
+  background: #EBF5FF;
+}
+.picker-option .emoji { font-size: 22px; line-height: 1; }
+.picker-option .label { font-size: 12px; font-weight: 500; }
+
+/* ── Actions ── */
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  color: var(--text);
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+.btn:hover {
+  background: #F0F0F5;
+  border-color: #C7C7CC;
+}
+.btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.btn.primary:hover {
+  background: #0070E0;
+  border-color: #0070E0;
+}
+
+/* ── Empty State ── */
+.empty-hint {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.empty-hint .icon { font-size: 40px; display: block; margin-bottom: 12px; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #1D1D1F;
+  color: #fff;
+  padding: 10px 24px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0;
+  transition: all 0.3s ease;
+  pointer-events: none;
+  z-index: 200;
+}
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .app { padding: 20px 12px 60px; }
+  .header h1 { font-size: 24px; }
+  .card { padding: 16px 14px; }
+  .grid-cell { width: 26px; height: 26px; font-size: 12px; }
+  .grid-cell.marked { font-size: 11px; }
+  .col-header { width: 26px; font-size: 10px; }
+  .row-label { height: 26px; font-size: 11px; }
+  .grid-row-labels { padding-top: 18px; }
+  .stats-bar { gap: 10px; }
+  .legend { gap: 8px; }
+  .legend-item { font-size: 12px; padding: 3px 8px; }
+  .picker-options { gap: 6px; }
+  .picker-option { padding: 8px 10px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <h1>24小时像素史官</h1>
+    <p class="subtitle">用最小粒度记录生命，让时间看得见</p>
+  </header>
+
+  <!-- Week Navigator -->
+  <div class="week-nav">
+    <button id="prevWeek" title="上一周">◀</button>
+    <span class="date-range" id="dateRange"></span>
+    <button id="nextWeek" title="下一周">▶</button>
+    <button class="today-btn" id="goToday">本周</button>
+  </div>
+
+  <!-- Main Card -->
+  <div class="card" id="mainCard">
+    <!-- Stats -->
+    <div class="stats-bar" id="statsBar"></div>
+
+    <!-- Grid -->
+    <div class="grid-wrapper">
+      <div class="grid-container" id="gridContainer">
+        <div class="grid-row-labels" id="rowLabels"></div>
+        <div class="grid-main">
+          <div class="grid-col-headers" id="colHeaders"></div>
+          <div class="grid-body" id="gridBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend" id="legend"></div>
+
+    <!-- Empty hint -->
+    <div class="empty-hint" id="emptyHint" style="display:none;">
+      <span class="icon">👆</span>
+      点击上方任意色块<br>开始记录你的第一小时吧
+    </div>
+  </div>
+
+  <!-- Actions -->
+  <div class="actions">
+    <button class="btn" id="exportBtn">📷 导出图片</button>
+    <button class="btn" id="clearWeekBtn">🗑 清空本周</button>
+  </div>
+</div>
+
+<!-- Category Picker -->
+<div class="picker-overlay" id="pickerOverlay"></div>
+<div class="picker" id="picker">
+  <div class="picker-header">
+    <span class="picker-time" id="pickerTime"></span>
+    <button class="picker-clear" id="pickerClear">清除</button>
+  </div>
+  <div class="picker-options" id="pickerOptions"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Constants ──
+const CATEGORIES = [
+  { id: 'deep-work',  label: '深度工作', emoji: '💻', color: '#3B82F6' },
+  { id: 'rest',       label: '休息',     emoji: '☕', color: '#22C55E' },
+  { id: 'waste',      label: '浪费',     emoji: '📱', color: '#EF4444' },
+  { id: 'sleep',      label: '睡觉',     emoji: '😴', color: '#6366F1' },
+  { id: 'exercise',   label: '运动',     emoji: '🏃', color: '#F59E0B' },
+  { id: 'social',     label: '社交',     emoji: '💬', color: '#EC4899' },
+  { id: 'commute',    label: '通勤',     emoji: '🚗', color: '#78716C' },
+];
+const STORAGE_KEY = 'pixel-historian-v1';
+const DAY_NAMES = ['一', '二', '三', '四', '五', '六', '日'];
+const HOURS = Array.from({ length: 24 }, (_, i) => i);
+
+// ── State ──
+let currentWeekStart = getMonday(new Date());
+let pickerTarget = null; // { dateStr, hour }
+
+// ── DOM refs ──
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => document.querySelectorAll(s);
+
+const $dateRange = $('#dateRange');
+const $statsBar = $('#statsBar');
+const $gridBody = $('#gridBody');
+const $rowLabels = $('#rowLabels');
+const $colHeaders = $('#colHeaders');
+const $legend = $('#legend');
+const $emptyHint = $('#emptyHint');
+const $picker = $('#picker');
+const $pickerOverlay = $('#pickerOverlay');
+const $pickerTime = $('#pickerTime');
+const $pickerOptions = $('#pickerOptions');
+const $pickerClear = $('#pickerClear');
+const $toast = $('#toast');
+const $mainCard = $('#mainCard');
+
+// ── Data ──
+function loadAll() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  } catch { return {}; }
+}
+function saveAll(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+function getCell(data, dateStr, hour) {
+  return data[dateStr]?.[String(hour)] || null;
+}
+function setCell(data, dateStr, hour, catId) {
+  if (!data[dateStr]) data[dateStr] = {};
+  if (catId) {
+    data[dateStr][String(hour)] = catId;
+  } else {
+    delete data[dateStr][String(hour)];
+    if (Object.keys(data[dateStr]).length === 0) delete data[dateStr];
+  }
+}
+function getCatById(id) {
+  return CATEGORIES.find(c => c.id === id);
+}
+
+// ── Date utils ──
+function getMonday(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  date.setDate(date.getDate() + diff);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+function getWeekDates(monday) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+}
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function fmtShort(d) {
+  return `${d.getMonth() + 1}/${d.getDate()}`;
+}
+function isToday(d) {
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear() &&
+         d.getMonth() === now.getMonth() &&
+         d.getDate() === now.getDate();
+}
+function isCurrentHour(h) {
+  return new Date().getHours() === h;
+}
+
+// ── Toast ──
+let toastTimer;
+function toast(msg) {
+  clearTimeout(toastTimer);
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  toastTimer = setTimeout(() => $toast.classList.remove('show'), 1800);
+}
+
+// ── Render ──
+function renderAll() {
+  const weekDates = getWeekDates(currentWeekStart);
+  renderWeekNav(weekDates);
+  renderGrid(weekDates);
+  renderStats(weekDates);
+  renderLegend();
+}
+
+function renderWeekNav(weekDates) {
+  const start = weekDates[0];
+  const end = weekDates[6];
+  $dateRange.textContent =
+    `${start.getFullYear()}年${start.getMonth() + 1}月${start.getDate()}日 — ${end.getMonth() + 1}月${end.getDate()}日`;
+
+  const isCurrentWeek = weekDates.some(isToday);
+  $('#goToday').style.display = isCurrentWeek ? 'none' : '';
+}
+
+function renderGrid(weekDates) {
+  const data = loadAll();
+  const now = new Date();
+  const todayStr = fmtDate(now);
+  const currentH = now.getHours();
+
+  // Column headers
+  $colHeaders.innerHTML = HOURS.map(h =>
+    h % 3 === 0 ? `<div class="col-header">${String(h).padStart(2, '0')}:00</div>` : `<div class="col-header"></div>`
+  ).join('');
+
+  // Row labels
+  $rowLabels.innerHTML = weekDates.map((d, i) => {
+    const cls = isToday(d) ? 'row-label today-label' : 'row-label';
+    return `<div class="${cls}"><span class="day-name">周${DAY_NAMES[i]}</span><span class="day-date">${fmtShort(d)}</span></div>`;
+  }).join('');
+
+  // Grid body
+  let hasData = false;
+  $gridBody.innerHTML = weekDates.map((d) => {
+    const dateStr = fmtDate(d);
+    const isTodayRow = dateStr === todayStr;
+    return `<div class="grid-row">${HOURS.map(h => {
+      const catId = getCell(data, dateStr, h);
+      if (catId) hasData = true;
+      const cat = catId ? getCatById(catId) : null;
+      const cls = [
+        'grid-cell',
+        catId ? 'marked' : '',
+        (isTodayRow && isCurrentHour(h)) ? 'current-hour' : '',
+      ].filter(Boolean).join(' ');
+      const style = catId ? `background:${cat.color};color:#fff;` : '';
+      const emoji = cat ? cat.emoji : '';
+      return `<button class="${cls}" style="${style}" data-date="${dateStr}" data-hour="${h}">${emoji}</button>`;
+    }).join('')}</div>`;
+  }).join('');
+
+  // Empty hint
+  $emptyHint.style.display = hasData ? 'none' : '';
+
+  // Delegate click
+  $gridBody.querySelectorAll('.grid-cell').forEach(cell => {
+    cell.addEventListener('click', (e) => {
+      const dateStr = cell.dataset.date;
+      const hour = parseInt(cell.dataset.hour);
+      showPicker(e, dateStr, hour);
+    });
+  });
+}
+
+function renderStats(weekDates) {
+  const data = loadAll();
+  const counts = {};
+  CATEGORIES.forEach(c => { counts[c.id] = 0; });
+  let total = 0;
+
+  weekDates.forEach(d => {
+    const dateStr = fmtDate(d);
+    const dayData = data[dateStr] || {};
+    HOURS.forEach(h => {
+      const catId = dayData[String(h)];
+      if (catId && counts[catId] !== undefined) {
+        counts[catId]++;
+        total++;
+      }
+    });
+  });
+
+  const maxHours = 7 * 24;
+  $statsBar.innerHTML = `
+    <div class="stats-total">本周记录 <strong>${total}</strong> / ${maxHours} 小时</div>
+    <div class="stats-items">
+      ${CATEGORIES.filter(c => counts[c.id] > 0).map(c => {
+        const pct = total > 0 ? Math.round(counts[c.id] / total * 100) : 0;
+        return `<div class="stat-item">
+          <span class="stat-dot" style="background:${c.color};"></span>
+          ${c.emoji} ${c.label} <span class="stat-pct">${pct}%</span>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderLegend() {
+  $legend.innerHTML = CATEGORIES.map(c =>
+    `<div class="legend-item" data-cat="${c.id}">
+      <span class="legend-dot" style="background:${c.color};"></span>
+      ${c.emoji} ${c.label}
+    </div>`
+  ).join('');
+
+  // Quick-select: click legend item to use as current "brush" for the picker
+  // (just informational; actual interaction is via picker)
+}
+
+// ── Picker ──
+function showPicker(event, dateStr, hour) {
+  pickerTarget = { dateStr, hour };
+  const data = loadAll();
+  const currentCatId = getCell(data, dateStr, hour);
+  const d = new Date(dateStr);
+  const dayName = DAY_NAMES[d.getDay() === 0 ? 6 : d.getDay() - 1];
+
+  $pickerTime.textContent = `周${dayName} ${dateStr}  ${String(hour).padStart(2, '0')}:00`;
+  $pickerClear.style.display = currentCatId ? '' : 'none';
+
+  $pickerOptions.innerHTML = CATEGORIES.map(c => {
+    const sel = c.id === currentCatId ? ' selected' : '';
+    return `<button class="picker-option${sel}" data-cat="${c.id}">
+      <span class="emoji">${c.emoji}</span>
+      <span class="label">${c.label}</span>
+    </button>`;
+  }).join('');
+
+  // Position the picker near the click
+  const cell = event.target.closest('.grid-cell');
+  if (cell) {
+    const rect = cell.getBoundingClientRect();
+    let top = rect.bottom + 8;
+    let left = rect.left - 120;
+    // Keep in viewport
+    if (left < 12) left = 12;
+    if (left + 300 > window.innerWidth) left = window.innerWidth - 312;
+    if (top + 180 > window.innerHeight) top = rect.top - 180;
+    $picker.style.top = top + 'px';
+    $picker.style.left = left + 'px';
+  }
+
+  $picker.classList.add('active');
+  $pickerOverlay.classList.add('active');
+
+  // Bind option clicks
+  $pickerOptions.querySelectorAll('.picker-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const catId = btn.dataset.cat;
+      const isSame = catId === currentCatId;
+      // If clicking the same category, toggle off (clear)
+      applyCell(dateStr, hour, isSame ? null : catId);
+    });
+  });
+
+  // Clear button
+  $pickerClear.onclick = () => {
+    applyCell(dateStr, hour, null);
+  };
+}
+
+function hidePicker() {
+  $picker.classList.remove('active');
+  $pickerOverlay.classList.remove('active');
+  pickerTarget = null;
+}
+
+$pickerOverlay.addEventListener('click', hidePicker);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hidePicker();
+});
+
+function applyCell(dateStr, hour, catId) {
+  const data = loadAll();
+  setCell(data, dateStr, hour, catId);
+  saveAll(data);
+  hidePicker();
+  renderAll();
+  const cat = catId ? getCatById(catId) : null;
+  toast(cat ? `${cat.emoji} 已标记 ${String(hour).padStart(2, '0')}:00` : '已清除');
+}
+
+// ── Legend click to quick-filter or info ──
+$legend.addEventListener('click', (e) => {
+  const item = e.target.closest('.legend-item');
+  if (!item) return;
+  const catId = item.dataset.cat;
+  const cat = getCatById(catId);
+  if (!cat) return;
+  // Count occurrences this week
+  const weekDates = getWeekDates(currentWeekStart);
+  const data = loadAll();
+  let count = 0;
+  weekDates.forEach(d => {
+    const dayData = data[fmtDate(d)] || {};
+    Object.values(dayData).forEach(v => { if (v === catId) count++; });
+  });
+  toast(`${cat.emoji} ${cat.label}：本周 ${count} 小时`);
+});
+
+// ── Navigation ──
+$('#prevWeek').addEventListener('click', () => {
+  currentWeekStart.setDate(currentWeekStart.getDate() - 7);
+  renderAll();
+});
+$('#nextWeek').addEventListener('click', () => {
+  currentWeekStart.setDate(currentWeekStart.getDate() + 7);
+  renderAll();
+});
+$('#goToday').addEventListener('click', () => {
+  currentWeekStart = getMonday(new Date());
+  renderAll();
+});
+
+// ── Export ──
+$('#exportBtn').addEventListener('click', async () => {
+  try {
+    $toast.textContent = '正在生成图片...';
+    $toast.classList.add('show');
+
+    // Hide elements we don't want in the export
+    const pickerWasActive = $picker.classList.contains('active');
+    if (pickerWasActive) hidePicker();
+
+    const canvas = await html2canvas($mainCard, {
+      backgroundColor: '#FFFFFF',
+      scale: 2,
+      useCORS: true,
+      logging: false,
+    });
+
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const start = getWeekDates(currentWeekStart)[0];
+      const end = getWeekDates(currentWeekStart)[6];
+      a.href = url;
+      a.download = `像素史官_${fmtDate(start)}_${fmtDate(end)}.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('图片已导出');
+    });
+  } catch (err) {
+    toast('导出失败，请重试');
+    console.error(err);
+  }
+});
+
+// ── Clear Week ──
+$('#clearWeekBtn').addEventListener('click', () => {
+  if (!confirm('确定要清空本周所有记录吗？此操作不可撤销。')) return;
+  const weekDates = getWeekDates(currentWeekStart);
+  const data = loadAll();
+  weekDates.forEach(d => {
+    delete data[fmtDate(d)];
+  });
+  saveAll(data);
+  renderAll();
+  toast('本周记录已清空');
+});
+
+// ── Init ──
+renderAll();
+</script>
+</body>
+</html>
